@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders Realtime Client</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #f6f8fb;
+        color: #1d2939;
+      }
+
+      main {
+        max-width: 880px;
+        margin: 48px auto;
+        padding: 0 20px;
+      }
+
+      h1 {
+        margin: 0 0 16px;
+        font-size: 28px;
+      }
+
+      #status {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 0 12px;
+        border-radius: 6px;
+        background: #fff;
+        border: 1px solid #d0d5dd;
+        font-weight: 700;
+      }
+
+      #messages {
+        margin-top: 24px;
+        display: grid;
+        gap: 12px;
+      }
+
+      pre {
+        margin: 0;
+        padding: 16px;
+        overflow: auto;
+        border: 1px solid #d0d5dd;
+        border-radius: 6px;
+        background: #fff;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Orders Realtime Client</h1>
+      <div id="status">Connecting...</div>
+      <section id="messages"></section>
+    </main>
+
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script>
+      const statusEl = document.getElementById('status');
+      const messagesEl = document.getElementById('messages');
+      const socket = io('ws://localhost:3000', { transports: ['websocket'] });
+
+      socket.on('connected', () => {
+        statusEl.textContent = 'Connected';
+      });
+
+      socket.on('disconnect', () => {
+        statusEl.textContent = 'Disconnected';
+      });
+
+      socket.on('orders:change', (message) => {
+        const entry = document.createElement('pre');
+        entry.textContent = JSON.stringify(message, null, 2);
+        messagesEl.prepend(entry);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: orders-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-orders_db}
+      POSTGRES_USER: ${POSTGRES_USER:-orders_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orders_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/001_orders_trigger.sql:/docker-entrypoint-initdb.d/001_orders_trigger.sql:ro
+    networks:
+      orders-network:
+        aliases:
+          - postgres
+          - orders-postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-orders_user} -d ${POSTGRES_DB:-orders_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: orders-nestjs
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      POSTGRES_HOST: orders-postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-orders_db}
+      POSTGRES_USER: ${POSTGRES_USER:-orders_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orders_password}
+      POSTGRES_CHANNEL: orders_changes
+      POSTGRES_LISTENER_LOCK_KEY: ${POSTGRES_LISTENER_LOCK_KEY:-424242}
+      REALTIME_TRANSPORT: ${REALTIME_TRANSPORT:-local}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_CHANNEL: orders_realtime
+    networks:
+      - orders-network
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: orders-redis
+    profiles: ["scale"]
+    ports:
+      - "6379:6379"
+    networks:
+      - orders-network
+
+volumes:
+  postgres_data:
+
+networks:
+  orders-network:
+    driver: bridge
